@@ -1,4 +1,4 @@
-# Next trip display
+# Next trip display in MVV Network(Munich)
 
 A small D1 mini project that shows the next departures of the Munich S-Bahn
 (MVV network) on an LCD1602 display. It watches several stop/direction
