@@ -6,13 +6,12 @@
 #include <ArduinoJson.h>
 #include <LiquidCrystal.h>
 #include <time.h>
-
-#define STASSID "XXX"
-#define STAPSK  "XXX"
+#include "MVV_departures_LCD1602-config.h"
 
 // ---- Timing ----
 const unsigned long FETCH_INTERVAL  = 30000;  // refresh data
 const unsigned long SWITCH_INTERVAL = 5000;  // alternate stations
+const long MAX_MINUTES = 60;   // ignore departures further away than this
 
 // ---- MVG API (unofficial!) ----
 #define API_HOST "www.mvg.de"
@@ -39,12 +38,7 @@ struct Station {
 // whitelist: true  = show ONLY trains going to these destinations
 //            false = HIDE trains going to these destinations
 // ---------------------------------------------------------------------
-Station stations[2] = {
-  // Station A: hide trains heading in the wrong direction (blacklist)
-  { "de:09162:XXXX", "DirectionA", {"Destination1", "Destination2", nullptr, nullptr}, false },
-  // Station B: show only trains to specific destinations (whitelist)
-  { "de:09162:YYYY", "DirectionB", {"Destination3", "Destination4", nullptr, nullptr}, true  },
-};
+Station stations[NUM_STATIONS] = STATION_TABLE;
 
 // ---- LCD (D1 mini) ----
 const int rs = D7, en = D6, d4 = D4, d5 = D3, d6 = D1, d7 = D2;
@@ -101,7 +95,7 @@ int fetchStation(Station& s) {
     f["realtimeDepartureTime"] = true;
     f["cancelled"] = true;
 
-    DynamicJsonDocument doc(4096);
+    DynamicJsonDocument doc(6144);
     DeserializationError err = deserializeJson(doc, https.getStream(),
                                                DeserializationOption::Filter(filter));
     if (err) {
@@ -123,6 +117,7 @@ int fetchStation(Station& s) {
       long long rtMs = d["realtimeDepartureTime"].as<long long>();
       long mins = (long)((rtMs / 1000 - now) / 60);
       if (mins < 0) mins = 0;
+      if (mins > MAX_MINUTES) continue;   // too far in the future -> skip
 
       s.dep[s.count][0] = d["label"].as<String>();
       s.dep[s.count][1] = String(mins);
@@ -136,7 +131,7 @@ int fetchStation(Station& s) {
 void showStation(const Station& s) {
   lcd.clear();
   if (s.count == 0) {
-    lcd.print("Keine Abfahrt");
+    lcd.print("No Departure");
     lcd.setCursor(0, 1);
     lcd.print(s.label);
     return;
@@ -205,7 +200,8 @@ void loop() {
   if (!haveData || ms - lastFetch >= FETCH_INTERVAL) {
     lastFetch = ms;
     int err = 0;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < NUM_STATIONS; i++) {
+      shown = (shown + 1) % NUM_STATIONS;
       int c = fetchStation(stations[i]);
       if (c != HTTP_CODE_OK) err = c;
     }

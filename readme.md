@@ -23,25 +23,52 @@ the next two trains with their line and the minutes until departure.
    (Boards Manager URL: `http://arduino.esp8266.com/stable/package_esp8266com_index.json`).
 2. Select the board **LOLIN(WEMOS) D1 R2 & mini**.
 3. Install **ArduinoJson 6.x** via the Library Manager.
-4. Enter your WiFi credentials (`STASSID` / `STAPSK`).
-5. Configure your stations (see below), then upload.
+4. Create your local config file and enter your WiFi credentials and stations
+   (see below), then upload:
+   ```bash
+   cp MVV_departures_LCD1602-config.example.h MVV_departures_LCD1602-config.h
+   ```
 
-## Configuring your stations
-Each entry in the `stations[]` table is one screen:
+## Configuring WiFi and stations
+
+### WiFi credentials
+Set the name and password of your 2.4 GHz network:
 
 ```cpp
-{ "de:09162:XXXX", "DirectionA", {"Destination1", "Destination2", nullptr, nullptr}, false },
+#define STASSID "your-ssid"
+#define STAPSK  "your-password"
+```
+
+### Stations
+Each entry in `STATION_TABLE` is one screen:
+
+```cpp
+#define NUM_STATIONS 2
+#define STATION_TABLE { \
+  { "de:09162:XXXX", "DirectionA", {"Destination1", "Destination2", nullptr, nullptr}, false }, \
+  { "de:09162:YYYY", "DirectionB", {"Destination3", "Destination4", nullptr, nullptr}, true } \
+}
 ```
 
 * **globalId**: the stop's ID. Look it up with
   `https://www.mvg.de/api/bgw-pt/v3/locations?query=<StationName>`
 * **label**: the text shown on the display for that direction
 * **keywords**: final destinations of trains, spelled as the API returns them
+  (at most 4; end the list with `nullptr` if you use fewer)
 * **whitelist**: `true` shows only trains to these destinations,
   `false` hides trains to these destinations
 
-To see the exact destination names, open the serial monitor (115200 baud).
-The sketch prints what it receives.
+If you add or remove a station, update `NUM_STATIONS` to match the number of entries.
+
+### Finding the destination names
+The keywords must match the destination exactly as the API spells it
+(for example `Weßling(Oberbay)`). To see them, query the API directly:
+
+```bash
+curl -s "https://www.mvg.de/api/bgw-pt/v3/departures?globalId=<ID>&limit=15&transportTypes=SBAHN"
+```
+
+The `destination` field of each entry is the value to use.
 
 ## Timing
 * `FETCH_INTERVAL`: how often the data is refreshed
