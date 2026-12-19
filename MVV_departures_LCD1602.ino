@@ -26,18 +26,6 @@ struct Station {
   int         count;
 };
 
-// ---------------------------------------------------------------------
-// Station table. Each line is one Station:
-// { globalId, label, { keywords... }, whitelist? }
-//
-// globalId: ID of the stop. Get it from
-//   https://www.mvg.de/api/bgw-pt/v3/locations?query=<StationName>
-// label:    text shown on the LCD for this direction (max. ~9 characters)
-// keywords: final destinations of the trains, as the API spells them
-//           (end the list with nullptr if you use fewer than 4)
-// whitelist: true  = show ONLY trains going to these destinations
-//            false = HIDE trains going to these destinations
-// ---------------------------------------------------------------------
 Station stations[NUM_STATIONS] = STATION_TABLE;
 
 // ---- LCD (D1 mini) ----

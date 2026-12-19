@@ -60,16 +60,6 @@ Each entry in `STATION_TABLE` is one screen:
 
 If you add or remove a station, update `NUM_STATIONS` to match the number of entries.
 
-### Finding the destination names
-The keywords must match the destination exactly as the API spells it
-(for example `Weßling(Oberbay)`). To see them, query the API directly:
-
-```bash
-curl -s "https://www.mvg.de/api/bgw-pt/v3/departures?globalId=<ID>&limit=15&transportTypes=SBAHN"
-```
-
-The `destination` field of each entry is the value to use.
-
 ## Timing
 * `FETCH_INTERVAL`: how often the data is refreshed
 * `SWITCH_INTERVAL`: how long each screen stays visible
