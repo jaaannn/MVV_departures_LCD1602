@@ -83,7 +83,7 @@ int fetchStation(Station& s) {
     f["realtimeDepartureTime"] = true;
     f["cancelled"] = true;
 
-    DynamicJsonDocument doc(6144);
+    DynamicJsonDocument doc(4096);
     DeserializationError err = deserializeJson(doc, https.getStream(),
                                                DeserializationOption::Filter(filter));
     if (err) {
@@ -113,6 +113,16 @@ int fetchStation(Station& s) {
     }
   }
   https.end();
+  return code;
+}
+
+int fetchWithRetry(Station& s) {
+  int code = fetchStation(s);
+  if (code == HTTPC_ERROR_NOT_CONNECTED || code == HTTPC_ERROR_CONNECTION_LOST) {
+    Serial.printf("[%s] retry after %d\n", s.label, code);
+    delay(1500);
+    code = fetchStation(s);
+  }
   return code;
 }
 
@@ -189,9 +199,9 @@ void loop() {
     lastFetch = ms;
     int err = 0;
     for (int i = 0; i < NUM_STATIONS; i++) {
-      shown = (shown + 1) % NUM_STATIONS;
-      int c = fetchStation(stations[i]);
+      int c = fetchWithRetry(stations[i]);
       if (c != HTTP_CODE_OK) err = c;
+      delay(500);                      // short pause between requests
     }
     if (err != 0) {
       showError(err);
