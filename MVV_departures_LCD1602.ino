@@ -14,7 +14,6 @@ const unsigned long SWITCH_INTERVAL = 5000;  // alternate stations
 const long MAX_MINUTES = 60;   // ignore departures further away than this
 
 // ---- MVG API (unofficial!) ----
-#define API_HOST "www.mvg.de"
 #define API_URL  "https://www.mvg.de/api/bgw-pt/v3/departures"
 
 struct Station {
@@ -36,6 +35,7 @@ ESP8266WiFiMulti WiFiMulti;
 unsigned long lastFetch = 0, lastSwitch = 0;
 int shown = 0;
 bool haveData = false;
+bool firstFetchDone = false;
 
 bool destinationMatches(const Station& s, const String& dest) {
   bool hit = false;
@@ -51,25 +51,18 @@ int fetchStation(Station& s) {
 
   std::unique_ptr<BearSSL::WiFiClientSecure> client(new BearSSL::WiFiClientSecure);
   client->setInsecure();
-
-  // Only shrink buffers if the server supports it, otherwise use a larger RX buffer
-  if (client->probeMaxFragmentLength(API_HOST, 443, 1024)) {
-    Serial.println("MFLN supported: small buffers");
-    client->setBufferSizes(1024, 1024);
-  } else {
-    Serial.println("MFLN not supported: larger RX buffer");
-    client->setBufferSizes(4096, 512);
-  }
+  client->setBufferSizes(16384, 512);
 
   HTTPClient https;
   https.useHTTP10(true);   // no chunked encoding -> stream parsing works
   String url = String(API_URL) + "?globalId=" + s.globalId +
-               "&limit=15&transportTypes=SBAHN";
+               "&limit=20&transportTypes=SBAHN";
   if (!https.begin(*client, url)) return -2;
 
   https.addHeader("User-Agent", "Mozilla/5.0 (ESP8266)");
   https.addHeader("Accept", "application/json");
 
+  https.setTimeout(8000);
   int code = https.GET();
   Serial.printf("[%s] HTTP code: %d (%s)\n", s.label, code,
                 code < 0 ? https.errorToString(code).c_str() : "ok");
@@ -83,7 +76,7 @@ int fetchStation(Station& s) {
     f["realtimeDepartureTime"] = true;
     f["cancelled"] = true;
 
-    DynamicJsonDocument doc(4096);
+    DynamicJsonDocument doc(5120);
     DeserializationError err = deserializeJson(doc, https.getStream(),
                                                DeserializationOption::Filter(filter));
     if (err) {
@@ -195,8 +188,9 @@ void loop() {
     return;
   }
 
-  if (!haveData || ms - lastFetch >= FETCH_INTERVAL) {
+  if (!firstFetchDone || ms - lastFetch >= FETCH_INTERVAL) {
     lastFetch = ms;
+    firstFetchDone = true;
     int err = 0;
     for (int i = 0; i < NUM_STATIONS; i++) {
       int c = fetchWithRetry(stations[i]);
@@ -205,7 +199,7 @@ void loop() {
     }
     if (err != 0) {
       showError(err);
-      haveData = false;          // retry on the next loop pass after the interval
+      haveData = false; 
     } else {
       haveData = true;
       showStation(stations[shown]);
@@ -214,7 +208,7 @@ void loop() {
 
   if (haveData && ms - lastSwitch >= SWITCH_INTERVAL) {
     lastSwitch = ms;
-    shown = (shown + 1) % 2;
+    shown = (shown + 1) % NUM_STATIONS;
     showStation(stations[shown]);
   }
   delay(50);
